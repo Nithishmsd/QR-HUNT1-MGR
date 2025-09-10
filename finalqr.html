@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Cybernet Quest</title>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;700&family=VT323&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+    <script src="https://cdn.jsdelivr.net/npm/tone@14.7.58/build/Tone.min.js"></script>
+    <style>
+        :root {
+            --color-bg-dark: #0A0A0A;
+            --color-primary-neon: #00FF00; /* Neon Green */
+            --color-secondary-neon: #00FFFF; /* Electric Blue */
+            --color-accent-red: #FF3366; /* Glitch Red */
+            --color-text-light: #C0C0C0;
+            --color-terminal-dark: #1A1A1A;
+
+            --font-display: 'VT323', monospace; /* For titles and large text */
+            --font-body: 'Fira Code', monospace; /* For main content and code-like text */
+        }
+
+        /* --- Background Animation (Moving UI) --- */
+        body {
+            font-family: var(--font-body);
+            color: var(--color-text-light);
+            background-color: var(--color-bg-dark);
+            overflow: hidden; /* Hide overflow from background animation */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+            position: relative;
+            background-image:
+                radial-gradient(circle at top left, rgba(0,255,0,0.1) 0%, transparent 20%),
+                radial-gradient(circle at bottom right, rgba(0,255,255,0.1) 0%, transparent 20%);
+            background-size: 100% 100%;
+            background-attachment: fixed;
+        }
+
+        /* Subtle "Matrix" background effect */
+        body::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="%230A0A0A"/><circle cx="1" cy="1" r="1" fill="%23004400" opacity="0.1"/><circle cx="6" cy="6" r="1" fill="%23004400" opacity="0.1"/></svg>');
+            opacity: 0.3;
+            animation: background-pan 60s linear infinite;
+            pointer-events: none;
+            z-index: -1;
+        }
+
+        @keyframes background-pan {
+            0% { background-position: 0% 0%; }
+            100% { background-position: 100% 100%; }
+        }
+
+        .app-container {
+            width: 100%;
+            max-width: 650px;
+            background-color: var(--color-terminal-dark);
+            border: 2px solid var(--color-primary-neon);
+            box-shadow:
+                0 0 15px var(--color-primary-neon),
+                inset 0 0 8px var(--color-primary-neon);
+            border-radius: 8px;
+            position: relative;
+            padding: 30px;
+            text-align: center;
+            backdrop-filter: blur(3px) brightness(80%);
+            animation: fadeIn 0.8s ease-out;
+            transition: all 0.3s ease-in-out;
+            transform-style: preserve-3d;
+            perspective: 1000px;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-20px) scale(0.95); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        .title {
+            font-family: var(--font-display);
+            font-size: 3.8em;
+            color: var(--color-secondary-neon);
+            text-shadow: 0 0 15px var(--color-secondary-neon), 0 0 25px rgba(0,255,255,0.5);
+            margin-bottom: 25px;
+            letter-spacing: 2px;
+            line-height: 1;
+            animation: glitchText 4s infinite linear alternate-reverse;
+        }
+
+        @keyframes glitchText {
+            0% { text-shadow: 0 0 15px var(--color-secondary-neon), 0 0 25px rgba(0,255,255,0.5); }
+            5% { transform: skewX(-5deg); text-shadow: 0 0 10px var(--color-secondary-neon), 0 0 20px rgba(0,255,255,0.4), -2px -2px 0 var(--color-accent-red); }
+            10% { transform: skewX(0deg); text-shadow: 0 0 15px var(--color-secondary-neon), 0 0 25px rgba(0,255,255,0.5); }
+            15% { transform: skewX(3deg); text-shadow: 0 0 10px var(--color-secondary-neon), 0 0 20px rgba(0,255,255,0.4), 2px 2px 0 var(--color-primary-neon); }
+            20% { transform: skewX(0deg); text-shadow: 0 0 15px var(--color-secondary-neon), 0 0 25px rgba(0,255,255,0.5); }
+            100% { text-shadow: 0 0 15px var(--color-secondary-neon), 0 0 25px rgba(0,255,255,0.5); }
+        }
+
+
+        .hidden { display: none !important; }
+
+        .game-status {
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            background-color: rgba(0, 0, 0, 0.4);
+            padding: 12px 20px;
+            border-radius: 5px;
+            margin-bottom: 25px;
+            border: 1px solid var(--color-primary-neon);
+            box-shadow: inset 0 0 8px rgba(0, 255, 0, 0.3);
+            font-size: 1.1em;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-family: var(--font-body);
+        }
+        
+        .game-status span {
+            color: var(--color-primary-neon);
+            font-weight: bold;
+            text-shadow: 0 0 5px rgba(0,255,0,0.5);
+        }
+
+        .btn {
+            font-family: var(--font-body);
+            font-size: 1.25em;
+            color: var(--color-bg-dark);
+            background: var(--color-primary-neon);
+            border: none;
+            border-radius: 4px;
+            padding: 12px 30px;
+            cursor: pointer;
+            box-shadow: 0 0 15px var(--color-primary-neon), inset 0 0 5px var(--color-bg-dark);
+            transition: all 0.2s ease-in-out;
+            text-transform: uppercase;
+            font-weight: bold;
+            letter-spacing: 1px;
+            margin-top: 20px;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+            transition: 0.5s;
+        }
+
+        .btn:hover::before {
+            left: 100%;
+        }
+        
+        .btn:hover {
+            transform: translateY(-4px) scale(1.02);
+            box-shadow: 0 0 25px var(--color-primary-neon), 0 0 40px rgba(0,255,0,0.6);
+        }
+        
+        .btn:active {
+            transform: translateY(0) scale(1);
+            box-shadow: 0 0 10px var(--color-primary-neon);
+        }
+
+        .start-screen {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .input-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+            width: 100%;
+        }
+        
+        #answer-input, #name-input {
+            flex-grow: 1;
+            padding: 12px;
+            border: 2px solid var(--color-secondary-neon);
+            border-radius: 4px;
+            font-family: var(--font-body);
+            font-size: 1em;
+            background-color: rgba(0, 0, 0, 0.7);
+            color: var(--color-text-light);
+            box-shadow: inset 0 0 8px rgba(0, 255, 255, 0.3);
+            transition: all 0.3s ease-in-out;
+        }
+        
+        #answer-input:focus, #name-input:focus {
+            outline: none;
+            border-color: var(--color-primary-neon);
+            box-shadow: 0 0 10px var(--color-primary-neon), inset 0 0 5px rgba(0, 255, 0, 0.5);
+        }
+
+        #qr-reader {
+            width: 100%;
+            max-width: 400px; /* Limit QR reader size for better mobile fit */
+            margin: 0 auto;
+            border: 3px solid var(--color-primary-neon);
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 0 15px var(--color-primary-neon), inset 0 0 10px rgba(0, 255, 0, 0.5);
+            transition: all 0.3s ease-in-out;
+        }
+
+        #qr-reader div { /* Targeting the internal divs of html5-qrcode */
+            border-color: rgba(0, 255, 0, 0.5) !important;
+        }
+
+
+        .question-card, .result-card {
+            background-color: rgba(0, 0, 0, 0.6);
+            border: 2px solid var(--color-secondary-neon);
+            border-radius: 8px;
+            padding: 25px;
+            margin-top: 25px;
+            box-shadow: 0 0 12px var(--color-secondary-neon), inset 0 0 6px rgba(0,255,255,0.4);
+            animation: cardAppear 0.5s ease-out;
+        }
+
+        @keyframes cardAppear {
+            from { opacity: 0; transform: scale(0.9); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        
+        .question-card p, .question-card h2 {
+            font-size: 1.2em;
+            line-height: 1.6;
+            margin-bottom: 20px;
+            color: var(--color-text-light);
+            font-family: var(--font-body);
+        }
+        
+        .hint-section {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .hint-text {
+            font-style: italic;
+            color: var(--color-accent-red);
+            margin-top: 15px;
+            font-size: 0.9em;
+            text-shadow: 0 0 5px var(--color-accent-red);
+            animation: glitchEffect 1.5s infinite linear alternate;
+        }
+
+        @keyframes glitchEffect {
+            0% { transform: translate(0); opacity: 1; }
+            20% { transform: translate(-1px, 1px); opacity: 0.9; }
+            40% { transform: translate(1px, -1px); opacity: 1; }
+            60% { transform: translate(-1px, -1px); opacity: 0.9; }
+            80% { transform: translate(1px, 1px); opacity: 1; }
+            100% { transform: translate(0); opacity: 1; }
+        }
+
+        .message {
+            margin-top: 15px;
+            font-weight: bold;
+            font-size: 1.1em;
+            font-family: var(--font-body);
+        }
+        
+        .success-message { color: var(--color-primary-neon); text-shadow: 0 0 8px rgba(0,255,0,0.6); }
+        .error-message { color: var(--color-accent-red); text-shadow: 0 0 8px rgba(255,51,102,0.6); }
+
+        .end-screen h2 {
+            font-family: var(--font-display);
+            font-size: 2.8em;
+            margin-bottom: 15px;
+            color: var(--color-secondary-neon);
+            text-shadow: 0 0 15px var(--color-secondary-neon);
+        }
+
+        .end-game-message {
+            font-family: var(--font-body);
+            font-size: 1.6em;
+            margin: 25px 0;
+            color: var(--color-primary-neon);
+            text-shadow: 0 0 10px rgba(0,255,0,0.6);
+        }
+
+        .final-stats {
+            text-align: center; /* Center final stats */
+            margin-top: 25px;
+            font-size: 1.2em;
+            background-color: rgba(0, 0, 0, 0.4);
+            border: 1px solid var(--color-secondary-neon);
+            padding: 15px;
+            border-radius: 5px;
+            box-shadow: inset 0 0 8px rgba(0, 255, 255, 0.3);
+        }
+        
+        .final-stats p {
+            margin: 8px 0;
+            color: var(--color-text-light);
+        }
+        .final-stats span {
+            color: var(--color-primary-neon);
+            text-shadow: 0 0 5px rgba(0,255,0,0.5);
+        }
+        
+        .new-riddle-btn {
+            background-color: var(--color-secondary-neon);
+            color: var(--color-bg-dark);
+            box-shadow: 0 0 15px var(--color-secondary-neon);
+        }
+        .new-riddle-btn:hover {
+            box-shadow: 0 0 25px var(--color-secondary-neon), 0 0 40px rgba(0,255,255,0.6);
+        }
+
+        .new-riddle-btn:disabled {
+            background-color: #444;
+            cursor: not-allowed;
+            color: #888;
+            box-shadow: none;
+        }
+
+        /* Responsive adjustments */
+        @media (max-width: 768px) {
+            .title {
+                font-size: 2.8em;
+            }
+            .app-container {
+                padding: 20px;
+            }
+            .btn {
+                font-size: 1.1em;
+                padding: 10px 20px;
+            }
+            #answer-input, #name-input {
+                padding: 10px;
+            }
+            .game-status {
+                font-size: 0.9em;
+                padding: 8px 15px;
+            }
+            .question-card p {
+                font-size: 1.1em;
+            }
+            .end-game-message {
+                font-size: 1.3em;
+            }
+            .final-stats {
+                font-size: 1em;
+            }
+        }
+        @media (max-width: 480px) {
+            .title {
+                font-size: 2.2em;
+            }
+            .app-container {
+                border-width: 1px;
+                box-shadow: 0 0 10px var(--color-primary-neon), inset 0 0 5px var(--color-primary-neon);
+            }
+            .btn {
+                font-size: 1em;
+                padding: 8px 15px;
+            }
+            #answer-input, #name-input {
+                font-size: 0.9em;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    
+    <div id="start-screen" class="start-screen">
+        <h1 class="title">The Cybernet Quest</h1>
+        <p>:: Initiating Protocol: Digital Reconnaissance ::</p>
+        <p>Enter your Agent ID to begin infiltration.</p>
+        <div class="input-group" style="width: 100%;">
+            <input type="text" id="name-input" placeholder="Agent ID">
+        </div>
+        <button id="start-btn" class="btn">_START_SYSTEM_</button>
+        <p id="start-message" class="message"></p>
+    </div>
+
+    <div id="game-screen" class="hidden">
+        <div class="game-status">
+            <span>Data Fragments: <span id="score-value">0</span></span>
+            <span>Progress: <span id="progress-value">0/10</span></span>
+            <span>Time Elapsed: <span id="game-timer">0m 0s</span></span>
+        </div>
+
+        <div id="scanner-section" class="hidden">
+            <h2 class="title">_SCAN_FOR_DATAPACKET_</h2>
+            <div id="qr-reader"></div>
+        </div>
+        
+        <div id="question-card" class="hidden question-card">
+            <p id="question-text"></p>
+            <div id="hint-section" class="hint-section">
+                <button id="hint-btn" class="btn">_REQUEST_CLUE_</button>
+            </div>
+            <p id="hint-text" class="hidden hint-text"></p>
+            
+            <div class="input-group">
+                <input type="text" id="answer-input" placeholder="ACCESS_CODE_INPUT...">
+                <button id="submit-btn" class="btn">_SUBMIT_</button>
+            </div>
+            <p id="message" class="message"></p>
+        </div>
+
+        <div id="location-reveal" class="hidden location-reveal">
+            <p id="location-text"></p>
+            <button id="continue-btn" class="btn new-riddle-btn" style="margin-top: 15px;">_CONTINUE_INFILTRATION_</button>
+        </div>
+    </div>
+
+    <div id="end-screen" class="hidden end-screen">
+        <p id="end-message" class="end-game-message"></p>
+        
+        <div class="final-stats">
+            <p>Mission Status: <span style="color:var(--color-primary-neon);">COMPLETED</span></p>
+            <p>Data Fragments Acquired: <span id="final-score"></span></p>
+            <p>Total Infiltration Time: <span id="final-time"></span></p>
+        </div>
+        
+        <button id="restart-btn" class="btn">_REINITIATE_QUEST_</button>
+    </div>
+
+</div>
+
+<script type="module">
+    (async () => {
+        try {
+            // --- GAME DATA ---
+            const treasureHuntData = [
+                {
+                    "qrCode": "qr-1-The-Old-Library",
+                    "question": "Which cybersecurity framework is most commonly used by penetration testers to develop and execute exploits against target systems?",
+                    "answer": "Metasploit",
+                    "hints": [
+                        "It is an open-source penetration testing framework.",
+                        "It is often paired with Nmap for vulnerability exploitation.",
+                        "It was originally created by HD Moore in 2003."
+                    ]
+                },
+                {
+                    "qrCode": "qr-2-The-Old-Fountain",
+                    "question": "I don’t swim, but I throw a bait, Click my link — oops, it’s too late! I dress like Google, PayPal, or School, Guess my name… I’m the sneaky __?",
+                    "answer": "Phishing Tool",
+                    "hints": [
+                        "My main goal is to steal your passwords or bank info.",
+                        "I pretend to be real websites but I’m actually fake.",
+                        "You usually meet me in emails, SMS, or scam links."
+                    ]
+                },
+                {
+                    "qrCode": "qr-3-The-Rose-Bushes",
+                    "question": "I hide the message, lock it tight, You see strange letters, not the light. Plain words vanish, I take their place, Guess my name in this secret chase!",
+                    "answer": "Cipher Text",
+                    "hints": [
+                        "Without the key, I make no sense.",
+                        "I am the scrambled form of plain text.",
+                        "I’m the heart of encryption techniques."
+                    ]
+                },
+                {
+                    "qrCode": "qr-4-The-Giant-Oak",
+                    "question": "I follow you, but not on feet, Through screens and chats, we always meet. I watch your moves both day and night, Guess my name — I hide in sight!",
+                    "answer": "Cyber Stalking",
+                    "hints": [
+                        "I can cause fear, harassment, and privacy invasion.",
+                        "I’m like stalking in real life, but I happen in the digital world.",
+                        "I use social media, emails, or online platforms to track someone."
+                    ]
+                },
+                {
+                    "qrCode": "qr-5-The-Stone-Bench",
+                    "question": "I don’t swim, I don’t bite, but I sniff your data all night. Guess my name, your debugging friend!",
+                    "answer": "Wireshark",
+                    "hints": [
+                        "My favourite extension is pcap.",
+                        "My name sounds like a sea creature, but I live in computers.",
+                        "I’m a packet analyzer used for monitoring network traffic."
+                    ]
+                },
+                {
+                    "qrCode": "qr-6-The-Old-Well",
+                    "question": "I’m sweet, I’m stored, and when I go stale your alibi crumbles. What am I?",
+                    "answer": "Browser cookies",
+                    "hints": [
+                        "I can be both useful for convenience and risky for privacy.",
+                        "Websites use me to remember your login and preferences.",
+                        "I’m stored in your browser, not in the bakery."
+                    ]
+                },
+                {
+                    "qrCode": "qr-7-Mailbox-7",
+                    "question": "I stop your code, I break your run, Instead of joy, I spoil the fun. A missing piece, or something wrong, Guess my name — I’ve been here all along!",
+                    "answer": "ERROR",
+                    "hints": [
+                        "I can be syntax, runtime, or logical.",
+                        "I appear when a program or system fails.",
+                        "You often see me as a red message on your screen."
+                    ]
+                },
+                {
+                    "qrCode": "qr-8-Fountain-Center",
+                    "question": "I’m a recipe, step by step, To solve a task with logic kept. From sorting numbers to Google’s quest, Guess my name — I guide the rest!",
+                    "answer": "Algorithm",
+                    "hints": [
+                        "I power search engines, AI, and encryption.",
+                        "Without me, a program is just random instructions.",
+                        "I am a finite sequence of steps to solve a problem."
+                    ]
+                },
+                {
+                    "qrCode": "qr-9-King-Statue",
+                    "question": "I stand at the gate where networks meet, I send the packets down their street. Without me, the web’s a maze, Guess my name — I set the ways!",
+                    "answer": "Router",
+                    "hints": [
+                        "I decide the fastest road for data, but I never drive a car.",
+                        "Without me, your internet would be lost, wandering without direction.",
+                        "I connect different networks together, guiding packets like a traffic cop."
+                    ]
+                },
+                {
+                    "qrCode": "qr-10-Library-Entrance",
+                    "question": "I keep things close, I make them fast, I save the work from recent past. Miss me once, your wait will show; Hit me twice and progress flows.",
+                    "answer": "Cache",
+                    "hints": [
+                        "You’ll find me in browsers, CPUs, and apps.",
+                        "Without me, systems would feel slow and repetitive.",
+                        "I store temporary data for quicker access."
+                    ]
+                },
+            ];
+            
+            // --- DOM ELEMENTS ---
+            const startScreen = document.getElementById('start-screen');
+            const nameInput = document.getElementById('name-input');
+            const gameScreen = document.getElementById('game-screen');
+            const endScreen = document.getElementById('end-screen');
+            const startBtn = document.getElementById('start-btn');
+            const restartBtn = document.getElementById('restart-btn');
+            const scoreValue = document.getElementById('score-value');
+            const progressValue = document.getElementById('progress-value');
+            const gameTimerEl = document.getElementById('game-timer');
+            const scannerSection = document.getElementById('scanner-section');
+            const questionCard = document.getElementById('question-card');
+            const questionText = document.getElementById('question-text');
+            const answerInput = document.getElementById('answer-input');
+            const submitBtn = document.getElementById('submit-btn');
+            const hintBtn = document.getElementById('hint-btn');
+            const hintText = document.getElementById('hint-text');
+            const messageEl = document.getElementById('message');
+            const locationReveal = document.getElementById('location-reveal');
+            const locationText = document.getElementById('location-text');
+            const continueBtn = document.getElementById('continue-btn');
+            const finalScoreEl = document.getElementById('final-score');
+            const finalTimeEl = document.getElementById('final-time');
+            const endMessageEl = document.getElementById('end-message');
+            const startMessageEl = document.getElementById('start-message');
+            
+            // --- GLOBAL VARIABLES & INITIALIZATION ---
+            let html5QrcodeScanner;
+            
+            // --- GAME STATE ---
+            let currentQuestionIndex = 0;
+            let score = 0;
+            let hintsUsedCount = 0;
+            const maxHints = 3;
+            let userName = '';
+            let startTime;
+            let endTime;
+            let timerInterval;
+            
+            // --- AUDIO ---
+            const correctSynth = new Tone.PolySynth(Tone.Synth, {
+                oscillator: { type: "square" },
+                envelope: {
+                    attack: 0.01,
+                    decay: 0.1,
+                    sustain: 0.05,
+                    release: 0.2
+                }
+            }).toDestination();
+            const incorrectSynth = new Tone.PolySynth(Tone.Synth, {
+                oscillator: { type: "sawtooth" },
+                envelope: {
+                    attack: 0.01,
+                    decay: 0.2,
+                    sustain: 0.1,
+                    release: 0.3
+                }
+            }).toDestination();
+
+            const playCorrectSound = () => {
+                correctSynth.triggerAttackRelease(["C4", "E4", "G4"], "8n");
+            };
+
+            const playIncorrectSound = () => {
+                incorrectSynth.triggerAttackRelease(["C#3", "F#3"], "8n");
+            };
+            
+            let audioContextStarted = false;
+            const startAudioContext = async () => {
+                if (!audioContextStarted) {
+                    await Tone.start();
+                    audioContextStarted = true;
+                }
+            };
+
+            /** Initializes and starts the QR code scanner. */
+            const startScanner = () => {
+                return new Promise((resolve, reject) => {
+                    if (html5QrcodeScanner) {
+                        html5QrcodeScanner.clear().then(() => {
+                            html5QrcodeScanner = null;
+                            initializeScanner(resolve, reject);
+                        }).catch(err => {
+                            console.error("Failed to clear QR scanner", err);
+                            reject(err);
+                        });
+                    } else {
+                        initializeScanner(resolve, reject);
+                    }
+                });
+            };
+
+            const initializeScanner = (resolve, reject) => {
+                try {
+                    html5QrcodeScanner = new Html5QrcodeScanner(
+                        "qr-reader",
+                        { fps: 10, qrbox: { width: 250, height: 250 } },
+                        false
+                    );
+                    
+                    html5QrcodeScanner.render(
+                        (decodedText) => {
+                            onScanSuccess(decodedText);
+                            resolve(); 
+                        },
+                        (errorMessage) => {
+                            // This error is often just "no QR code found".
+                        }
+                    );
+                    
+                    scannerSection.classList.remove('hidden');
+                    questionCard.classList.add('hidden');
+                    locationReveal.classList.add('hidden');
+                    endScreen.classList.add('hidden');
+                    showMessage('', '');
+                } catch (error) {
+                    console.error("Error initializing scanner:", error);
+                    showMessage("ERROR::ACCESS_DENIED: Failed to activate scanner. Ensure HTTPS and camera permissions.", 'error');
+                    reject(error);
+                }
+            };
+
+            /** Callback function for a successful QR code scan. */
+            const onScanSuccess = (decodedText) => {
+                const expectedQR = treasureHuntData[currentQuestionIndex].qrCode;
+                
+                if (decodedText.trim() === expectedQR) {
+                    html5QrcodeScanner.clear().catch(e => console.error("Error clearing scanner:", e));
+                    showQuestion();
+                } else {
+                    showMessage("WARNING::INVALID_DATAPACKET: This is not the target QR code. Recon abort.", 'error');
+                }
+            };
+
+            /** Starts a new game. */
+            const startGame = async () => {
+                const name = nameInput.value.trim();
+                if (!name) {
+                    showStartMessage("ERROR::AGENT_ID_MISSING: Please provide your Agent ID to proceed.", 'error');
+                    return;
+                }
+                userName = name;
+
+                startBtn.disabled = true;
+                startBtn.textContent = '_LOADING_ASSETS_';
+                
+                await startAudioContext();
+                
+                startTime = Date.now();
+                updateTimerDisplay();
+                timerInterval = setInterval(updateTimerDisplay, 1000);
+
+                startScreen.classList.add('hidden');
+                gameScreen.classList.remove('hidden');
+                currentQuestionIndex = 0;
+                score = 0;
+                updateStatus();
+                startScanner();
+            };
+
+            /** Updates the score and progress on the UI. */
+            const updateStatus = () => {
+                scoreValue.textContent = score;
+                progressValue.textContent = `${currentQuestionIndex}/${treasureHuntData.length}`;
+            };
+            
+            /** Updates the timer display every second. */
+            const updateTimerDisplay = () => {
+                const currentTime = Date.now();
+                const elapsedSeconds = Math.floor((currentTime - startTime) / 1000);
+                const minutes = Math.floor(elapsedSeconds / 60);
+                const seconds = elapsedSeconds % 60;
+                gameTimerEl.textContent = `${minutes}m ${seconds}s`;
+            };
+
+            /** Displays the current question and answer input. */
+            const showQuestion = () => {
+                scannerSection.classList.add('hidden');
+                questionCard.classList.remove('hidden');
+
+                const currentQuest = treasureHuntData[currentQuestionIndex];
+                questionText.textContent = currentQuest.question;
+                hintsUsedCount = 0;
+                hintText.textContent = "";
+                hintText.classList.add('hidden');
+                hintBtn.textContent = `_REQUEST_CLUE_ (${maxHints - hintsUsedCount} remaining)`;
+                hintBtn.disabled = false;
+                answerInput.value = '';
+                answerInput.focus();
+                showMessage('', '');
+            };
+
+            /** Checks the user's answer and handles the game logic. */
+            const checkAnswer = () => {
+                const userAnswer = answerInput.value.trim().toLowerCase();
+                const correctAnswer = treasureHuntData[currentQuestionIndex].answer.trim().toLowerCase();
+
+                if (userAnswer === correctAnswer) {
+                    playCorrectSound();
+                    const pointsEarned = 4 - hintsUsedCount;
+                    score += pointsEarned;
+                    updateStatus();
+                    showMessage("ACCESS_GRANTED::RESPONSE_VALIDATED. Proceed to next objective.", 'success');
+
+                    locationReveal.classList.remove('hidden');
+                    questionCard.classList.add('hidden');
+
+                    if (currentQuestionIndex === treasureHuntData.length - 1) {
+                        locationText.textContent = ":: MISSION_CRITICAL_SUCCESS :: All data packets acquired! Return to base for debriefing.";
+                        endGame();
+                    } else {
+                        locationText.textContent = "Continue your infiltration to the next data packet.";
+                    }
+                } else {
+                    playIncorrectSound();
+                    showMessage("ACCESS_DENIED::INCORRECT_CODE. Re-evaluate and try again.", 'error');
+                }
+            };
+            
+            /** Displays a hint and deducts points. */
+            const getHint = () => {
+                if (hintsUsedCount < maxHints) {
+                    const currentQuest = treasureHuntData[currentQuestionIndex];
+                    const newHint = currentQuest.hints[hintsUsedCount];
+
+                    hintText.textContent += (hintText.textContent ? " :: " : "") + newHint;
+                    hintText.classList.remove('hidden');
+
+                    hintsUsedCount++;
+                    hintBtn.textContent = `_REQUEST_CLUE_ (${maxHints - hintsUsedCount} remaining)`;
+
+                    if (hintsUsedCount === maxHints) {
+                        hintBtn.disabled = true;
+                        showMessage("WARNING::ALL_CLUES_EXHAUSTED. Proceed with caution.", 'error');
+                    } else {
+                        showMessage(`DEBUFF::CLUE_USED. Potential data fragment penalty.`, 'error');
+                    }
+                }
+            };
+            
+            /** Displays a message to the user. */
+            const showMessage = (text, type) => {
+                messageEl.textContent = text;
+                messageEl.className = `message ${type}-message`;
+            };
+
+            /** Displays a message on the start screen. */
+            const showStartMessage = (text, type) => {
+                startMessageEl.textContent = text;
+                startMessageEl.className = `message ${type}-message`;
+            };
+
+            /** Moves the game to the next question. */
+            const continueQuest = () => {
+                currentQuestionIndex++;
+                updateStatus();
+                if (currentQuestionIndex > treasureHuntData.length - 1) {
+                    endGame();
+                } else {
+                    startScanner();
+                }
+            };
+
+            /** Ends the game. */
+            const endGame = () => {
+                gameScreen.classList.add('hidden');
+                endScreen.classList.remove('hidden');
+                finalScoreEl.textContent = score;
+                endMessageEl.textContent = ":: MISSION_CRITICAL_SUCCESS :: All data packets acquired! Return to base for debriefing.";
+
+                clearInterval(timerInterval);
+                endTime = Date.now();
+                const totalSeconds = Math.floor((endTime - startTime) / 1000);
+                const minutes = Math.floor(totalSeconds / 60);
+                const seconds = totalSeconds % 60;
+                finalTimeEl.textContent = `${minutes}m ${seconds}s`;
+            };
+            
+            // --- EVENT LISTENERS ---
+            startBtn.addEventListener('click', startGame);
+            restartBtn.addEventListener('click', () => {
+                clearInterval(timerInterval);
+                startBtn.disabled = false;
+                startBtn.textContent = '_START_SYSTEM_';
+                startScreen.classList.remove('hidden');
+                endScreen.classList.add('hidden');
+                gameScreen.classList.add('hidden');
+                nameInput.value = '';
+                showStartMessage("", "");
+            });
+            submitBtn.addEventListener('click', checkAnswer);
+            hintBtn.addEventListener('click', getHint);
+            continueBtn.addEventListener('click', continueQuest);
+            
+            answerInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    checkAnswer();
+                }
+            });
+            
+            nameInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    startGame();
+                }
+            });
+
+        } catch (e) {
+            console.error("ERROR::SYSTEM_INIT_FAILURE:", e);
+            document.addEventListener('DOMContentLoaded', () => {
+                const startBtn = document.getElementById('start-btn');
+                const startMessageEl = document.getElementById('start-message');
+                if (startBtn && startMessageEl) {
+                    startBtn.disabled = true;
+                    startMessageEl.textContent = "FATAL_ERROR::CORE_SYSTEM_FAILURE: Unable to initialize. Contact support.";
+                    startMessageEl.classList.add('error-message');
+                }
+            });
+        }
+    })();
+</script>
+</body>
+</html>
